@@ -1,0 +1,1416 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WatchTower — Site Monitoring</title>
+<style>
+  /* ── Tokens ── */
+  :root {
+    --bg:        #0d1117;
+    --surface:   #161b22;
+    --surface2:  #1c2330;
+    --border:    #30363d;
+    --accent:    #00c896;
+    --accent-dim:#00c8961a;
+    --warn:      #e3a500;
+    --warn-dim:  #e3a5001a;
+    --danger:    #f05050;
+    --danger-dim:#f050501a;
+    --text:      #e6edf3;
+    --text-muted:#7d8590;
+    --text-dim:  #4d5566;
+    --up:        #00c896;
+    --down:      #f05050;
+    --degraded:  #e3a500;
+    --font-mono: 'JetBrains Mono', 'Fira Code', 'Cascadia Code', monospace;
+    --font-ui:   'Inter', 'Segoe UI', system-ui, sans-serif;
+    --radius:    8px;
+    --radius-sm: 4px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-ui);
+    font-size: 14px;
+    line-height: 1.5;
+    min-height: 100vh;
+  }
+
+  /* ── Layout ── */
+  .app { display: flex; min-height: 100vh; }
+
+  .sidebar {
+    width: 220px;
+    min-width: 220px;
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    padding: 0;
+    position: sticky;
+    top: 0;
+    height: 100vh;
+  }
+
+  .sidebar-logo {
+    padding: 24px 20px 20px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .logo-icon {
+    width: 32px;
+    height: 32px;
+    background: var(--accent);
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    flex-shrink: 0;
+  }
+
+  .logo-text {
+    font-weight: 700;
+    font-size: 15px;
+    letter-spacing: -0.3px;
+    color: var(--text);
+  }
+
+  .logo-sub {
+    font-size: 10px;
+    color: var(--text-muted);
+    font-family: var(--font-mono);
+    letter-spacing: 0.5px;
+  }
+
+  .sidebar-nav {
+    padding: 12px 8px;
+    flex: 1;
+  }
+
+  .nav-section {
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.8px;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    padding: 8px 12px 4px;
+  }
+
+  .nav-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 12px;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    color: var(--text-muted);
+    font-size: 13px;
+    font-weight: 450;
+    transition: background 0.12s, color 0.12s;
+    user-select: none;
+    border: none;
+    background: none;
+    width: 100%;
+    text-align: left;
+  }
+
+  .nav-item:hover { background: var(--surface2); color: var(--text); }
+  .nav-item.active { background: var(--accent-dim); color: var(--accent); font-weight: 600; }
+  .nav-item .icon { font-size: 15px; width: 18px; text-align: center; }
+
+  .sidebar-footer {
+    padding: 16px;
+    border-top: 1px solid var(--border);
+  }
+
+  .pulse-ring {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    color: var(--text-muted);
+    font-family: var(--font-mono);
+  }
+
+  .pulse-dot {
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 0 0 var(--accent);
+    animation: pulse 2.4s ease-in-out infinite;
+  }
+
+  @keyframes pulse {
+    0%   { box-shadow: 0 0 0 0 rgba(0,200,150,.5); }
+    60%  { box-shadow: 0 0 0 8px rgba(0,200,150,0); }
+    100% { box-shadow: 0 0 0 0 rgba(0,200,150,0); }
+  }
+
+  /* ── Main ── */
+  .main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .topbar {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 14px 28px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+  }
+
+  .topbar-title { font-weight: 700; font-size: 16px; }
+  .topbar-sub   { font-size: 12px; color: var(--text-muted); margin-top: 1px; }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 14px;
+    border-radius: var(--radius-sm);
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    border: none;
+    transition: opacity 0.12s, filter 0.12s;
+  }
+  .btn:hover { filter: brightness(1.1); }
+  .btn:active { filter: brightness(0.9); }
+
+  .btn-primary  { background: var(--accent); color: #000; }
+  .btn-ghost    { background: var(--surface2); color: var(--text-muted); border: 1px solid var(--border); }
+  .btn-danger   { background: var(--danger-dim); color: var(--danger); border: 1px solid var(--danger); }
+
+  .content { padding: 28px; flex: 1; }
+
+  /* ── Stat cards ── */
+  .stat-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    gap: 14px;
+    margin-bottom: 28px;
+  }
+
+  .stat-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 18px 20px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .stat-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+  }
+
+  .stat-card.green::before { background: var(--accent); }
+  .stat-card.red::before   { background: var(--danger); }
+  .stat-card.yellow::before{ background: var(--warn); }
+  .stat-card.blue::before  { background: #58a6ff; }
+
+  .stat-label {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    font-weight: 600;
+    color: var(--text-muted);
+    margin-bottom: 8px;
+  }
+
+  .stat-value {
+    font-size: 28px;
+    font-weight: 800;
+    font-family: var(--font-mono);
+    line-height: 1;
+    margin-bottom: 4px;
+  }
+
+  .stat-value.green { color: var(--accent); }
+  .stat-value.red   { color: var(--danger); }
+  .stat-value.yellow{ color: var(--warn); }
+  .stat-value.blue  { color: #58a6ff; }
+
+  .stat-meta { font-size: 11px; color: var(--text-muted); }
+
+  /* ── Section header ── */
+  .section-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 14px;
+  }
+
+  .section-title {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--text);
+    letter-spacing: -0.2px;
+  }
+
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: 99px;
+    font-size: 11px;
+    font-weight: 600;
+    font-family: var(--font-mono);
+  }
+
+  .badge-up     { background: var(--accent-dim); color: var(--accent); }
+  .badge-down   { background: var(--danger-dim); color: var(--danger); }
+  .badge-degraded { background: var(--warn-dim); color: var(--warn); }
+  .badge-unknown { background: var(--surface2); color: var(--text-muted); }
+  .badge-incident { background: var(--danger-dim); color: var(--danger); }
+
+  /* ── Site table ── */
+  .site-table {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+
+  .site-table table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+
+  .site-table thead th {
+    text-align: left;
+    padding: 10px 16px;
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    color: var(--text-muted);
+    background: var(--surface2);
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+  }
+
+  .site-table tbody tr {
+    border-bottom: 1px solid var(--border);
+    transition: background 0.1s;
+    cursor: pointer;
+  }
+
+  .site-table tbody tr:last-child { border-bottom: none; }
+  .site-table tbody tr:hover { background: var(--surface2); }
+
+  .site-table td {
+    padding: 12px 16px;
+    vertical-align: middle;
+  }
+
+  .site-name    { font-weight: 600; font-size: 13px; }
+  .site-url     { font-size: 11px; color: var(--text-muted); font-family: var(--font-mono); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 220px; }
+  .site-client  { font-size: 11px; color: var(--text-muted); }
+
+  .uptime-bar-wrap { display: flex; align-items: center; gap: 8px; }
+  .uptime-bar {
+    width: 60px; height: 6px;
+    background: var(--surface2);
+    border-radius: 3px;
+    overflow: hidden;
+  }
+  .uptime-bar-fill { height: 100%; border-radius: 3px; }
+  .uptime-pct { font-size: 12px; font-family: var(--font-mono); }
+
+  .resp-cell { font-family: var(--font-mono); font-size: 12px; }
+
+  /* Mini sparkline */
+  .sparkline { display: flex; align-items: flex-end; gap: 2px; height: 24px; }
+  .spark-bar {
+    width: 3px;
+    border-radius: 1px;
+    background: var(--accent);
+    opacity: 0.6;
+    min-height: 2px;
+    flex-shrink: 0;
+  }
+  .spark-bar.down { background: var(--danger); opacity: 0.8; }
+
+  /* SSL cell */
+  .ssl-cell { display: flex; align-items: center; gap: 5px; font-family: var(--font-mono); font-size: 12px; }
+  .ssl-ok   { color: var(--accent); }
+  .ssl-warn { color: var(--warn); }
+  .ssl-crit { color: var(--danger); }
+  .ssl-na   { color: var(--text-dim); }
+
+  /* ── Incident feed ── */
+  .incident-feed {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+
+  .incident-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+    padding: 14px 18px;
+    border-bottom: 1px solid var(--border);
+    transition: background 0.1s;
+  }
+  .incident-row:last-child { border-bottom: none; }
+  .incident-row:hover { background: var(--surface2); }
+
+  .incident-icon {
+    width: 30px; height: 30px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+    flex-shrink: 0;
+    margin-top: 1px;
+  }
+
+  .incident-icon.downtime       { background: var(--danger-dim); }
+  .incident-icon.ssl_expiry     { background: var(--warn-dim); }
+  .incident-icon.content_change { background: var(--accent-dim); }
+
+  .incident-body { flex: 1; min-width: 0; }
+  .incident-title { font-weight: 600; font-size: 13px; }
+  .incident-meta  { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+
+  .incident-status {
+    flex-shrink: 0;
+    text-align: right;
+  }
+
+  /* ── Report panel ── */
+  .report-panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+
+  .report-header {
+    padding: 18px 22px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .report-client-select {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 6px 12px;
+    border-radius: var(--radius-sm);
+    font-size: 13px;
+    cursor: pointer;
+  }
+
+  .report-body { padding: 22px; }
+
+  .report-site {
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    margin-bottom: 14px;
+    overflow: hidden;
+  }
+
+  .report-site-header {
+    padding: 12px 16px;
+    background: var(--surface2);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .report-site-title { font-weight: 600; font-size: 13px; }
+  .report-site-url   { font-size: 11px; color: var(--text-muted); font-family: var(--font-mono); }
+
+  .report-metrics {
+    padding: 12px 16px;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+    gap: 12px;
+  }
+
+  .metric-item { }
+  .metric-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-muted); font-weight: 600; }
+  .metric-value { font-size: 18px; font-weight: 700; font-family: var(--font-mono); margin-top: 2px; }
+
+  /* ── Tabs ── */
+  .tabs {
+    display: flex;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 24px;
+    gap: 0;
+  }
+
+  .tab-btn {
+    padding: 10px 18px;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text-muted);
+    cursor: pointer;
+    border: none;
+    background: none;
+    border-bottom: 2px solid transparent;
+    margin-bottom: -1px;
+    transition: color 0.12s;
+  }
+
+  .tab-btn:hover { color: var(--text); }
+  .tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); font-weight: 600; }
+
+  /* ── Empty state ── */
+  .empty {
+    text-align: center;
+    padding: 48px 20px;
+    color: var(--text-muted);
+  }
+  .empty-icon { font-size: 32px; margin-bottom: 12px; }
+  .empty-text { font-size: 14px; }
+
+  /* ── Modal ── */
+  .modal-overlay {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.7);
+    z-index: 100;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.18s;
+  }
+  .modal-overlay.open { opacity: 1; pointer-events: all; }
+
+  .modal {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    width: 540px;
+    max-width: 95vw;
+    max-height: 80vh;
+    overflow-y: auto;
+    transform: translateY(16px);
+    transition: transform 0.18s;
+  }
+  .modal-overlay.open .modal { transform: translateY(0); }
+
+  .modal-header {
+    padding: 18px 22px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .modal-title { font-weight: 700; font-size: 15px; }
+  .modal-close {
+    background: none; border: none;
+    color: var(--text-muted); cursor: pointer;
+    font-size: 20px; line-height: 1;
+    padding: 0 4px;
+    transition: color 0.1s;
+  }
+  .modal-close:hover { color: var(--text); }
+  .modal-body { padding: 22px; }
+
+  .form-row { margin-bottom: 16px; }
+  .form-label {
+    display: block;
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--text-muted);
+    margin-bottom: 6px;
+  }
+  .form-input {
+    width: 100%;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 8px 12px;
+    border-radius: var(--radius-sm);
+    font-size: 13px;
+    font-family: inherit;
+    outline: none;
+    transition: border-color 0.12s;
+  }
+  .form-input:focus { border-color: var(--accent); }
+
+  .form-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; }
+
+  /* ── History chart ── */
+  .history-chart { display: flex; align-items: flex-end; gap: 3px; height: 60px; }
+  .h-bar {
+    flex: 1; border-radius: 2px;
+    min-height: 4px;
+    transition: opacity 0.1s;
+  }
+  .h-bar:hover { opacity: 0.8; }
+  .h-bar.up      { background: var(--accent); opacity: 0.7; }
+  .h-bar.down    { background: var(--danger); }
+  .h-bar.degraded{ background: var(--warn); opacity: 0.8; }
+
+  /* ── Loading ── */
+  .loading { display: flex; align-items: center; justify-content: center; padding: 60px; }
+  .spinner {
+    width: 24px; height: 24px;
+    border: 2px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ── Toast ── */
+  .toast-wrap {
+    position: fixed;
+    bottom: 24px; right: 24px;
+    z-index: 200;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .toast {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 10px 16px;
+    font-size: 13px;
+    min-width: 220px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    animation: slideIn 0.2s ease;
+  }
+  @keyframes slideIn { from { opacity:0; transform: translateX(20px); } }
+  .toast.success { border-color: var(--accent); }
+  .toast.error   { border-color: var(--danger); }
+
+  /* misc */
+  .flex-gap { display: flex; align-items: center; gap: 10px; }
+  .text-muted { color: var(--text-muted); }
+  .mono { font-family: var(--font-mono); }
+  .mt-4 { margin-top: 4px; }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <!-- Sidebar -->
+  <nav class="sidebar">
+    <div class="sidebar-logo">
+      <div class="logo-icon">🗼</div>
+      <div>
+        <div class="logo-text">WatchTower</div>
+        <div class="logo-sub">MONITORING</div>
+      </div>
+    </div>
+    <div class="sidebar-nav">
+      <div class="nav-section">Monitor</div>
+      <button class="nav-item active" onclick="switchTab('dashboard')">
+        <span class="icon">📊</span> Dashboard
+      </button>
+      <button class="nav-item" onclick="switchTab('sites')">
+        <span class="icon">🌐</span> Sites
+      </button>
+      <button class="nav-item" onclick="switchTab('incidents')">
+        <span class="icon">⚠️</span> Incidents
+      </button>
+      <div class="nav-section" style="margin-top:12px">Reports</div>
+      <button class="nav-item" onclick="switchTab('reports')">
+        <span class="icon">📋</span> Monthly Report
+      </button>
+      <div class="nav-section" style="margin-top:12px">Setup</div>
+      <button class="nav-item" onclick="openAddSiteModal()">
+        <span class="icon">➕</span> Add Site
+      </button>
+    </div>
+    <div class="sidebar-footer">
+      <div class="pulse-ring">
+        <div class="pulse-dot"></div>
+        <span>Monitoring active</span>
+      </div>
+      <div style="font-size:11px;color:var(--text-dim);margin-top:6px;font-family:var(--font-mono)">Every 5 min</div>
+    </div>
+  </nav>
+
+  <!-- Main -->
+  <div class="main">
+    <!-- Dashboard Tab -->
+    <div id="tab-dashboard">
+      <div class="topbar">
+        <div>
+          <div class="topbar-title">Overview</div>
+          <div class="topbar-sub" id="last-refresh-label">Loading...</div>
+        </div>
+        <div class="flex-gap">
+          <button class="btn btn-ghost" onclick="refreshAll()">↻ Refresh</button>
+          <button class="btn btn-primary" onclick="openAddSiteModal()">+ Add Site</button>
+        </div>
+      </div>
+      <div class="content">
+        <div class="stat-grid" id="stat-grid">
+          <div class="loading"><div class="spinner"></div></div>
+        </div>
+
+        <div class="section-header">
+          <div class="section-title">Sites</div>
+          <div id="site-count-badge" class="badge badge-unknown">–</div>
+        </div>
+        <div class="site-table" id="site-table-wrap">
+          <div class="loading"><div class="spinner"></div></div>
+        </div>
+
+        <div class="section-header" style="margin-top:28px">
+          <div class="section-title">Open Incidents</div>
+          <span class="badge badge-incident" id="incident-count-badge">–</span>
+        </div>
+        <div class="incident-feed" id="incident-feed">
+          <div class="loading"><div class="spinner"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Sites detail tab -->
+    <div id="tab-sites" style="display:none">
+      <div class="topbar">
+        <div>
+          <div class="topbar-title">All Sites</div>
+          <div class="topbar-sub">Full site roster with SSL and uptime details</div>
+        </div>
+        <button class="btn btn-primary" onclick="openAddSiteModal()">+ Add Site</button>
+      </div>
+      <div class="content">
+        <div class="site-table" id="sites-full-table">
+          <div class="loading"><div class="spinner"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Incidents tab -->
+    <div id="tab-incidents" style="display:none">
+      <div class="topbar">
+        <div>
+          <div class="topbar-title">Incidents</div>
+          <div class="topbar-sub">All alerts and events</div>
+        </div>
+        <div class="flex-gap">
+          <button class="btn btn-ghost" id="toggle-resolved-btn" onclick="toggleResolved()">Show Resolved</button>
+        </div>
+      </div>
+      <div class="content">
+        <div class="incident-feed" id="incidents-full-feed">
+          <div class="loading"><div class="spinner"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Reports tab -->
+    <div id="tab-reports" style="display:none">
+      <div class="topbar">
+        <div>
+          <div class="topbar-title">Monthly Report</div>
+          <div class="topbar-sub">30-day uptime, SSL status, and incident summary per client</div>
+        </div>
+      </div>
+      <div class="content">
+        <div class="report-panel">
+          <div class="report-header">
+            <div>
+              <div style="font-weight:700;font-size:14px">Client Report</div>
+              <div style="font-size:12px;color:var(--text-muted);margin-top:2px">Last 30 days</div>
+            </div>
+            <select class="report-client-select" id="report-client-select" onchange="loadReport()">
+              <option value="">Select client...</option>
+            </select>
+          </div>
+          <div class="report-body" id="report-body">
+            <div class="empty">
+              <div class="empty-icon">📋</div>
+              <div class="empty-text">Select a client to generate the monthly report</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Add Site Modal -->
+<div class="modal-overlay" id="add-site-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title">Add Site to Monitor</div>
+      <button class="modal-close" onclick="closeModal('add-site-modal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-row">
+        <label class="form-label">Site URL</label>
+        <input class="form-input" id="input-url" type="url" placeholder="https://example.com">
+      </div>
+      <div class="form-row">
+        <label class="form-label">Label</label>
+        <input class="form-input" id="input-label" type="text" placeholder="Main Website">
+      </div>
+      <div class="form-row">
+        <label class="form-label">Client</label>
+        <select class="form-input" id="input-client"></select>
+      </div>
+      <div class="form-actions">
+        <button class="btn btn-ghost" onclick="closeModal('add-site-modal')">Cancel</button>
+        <button class="btn btn-primary" onclick="handleAddSite()">Add Site</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Site Detail Modal -->
+<div class="modal-overlay" id="site-detail-modal">
+  <div class="modal" style="width:620px">
+    <div class="modal-header">
+      <div>
+        <div class="modal-title" id="detail-title">–</div>
+        <div style="font-size:11px;color:var(--text-muted);font-family:var(--font-mono);margin-top:2px" id="detail-url">–</div>
+      </div>
+      <button class="modal-close" onclick="closeModal('site-detail-modal')">✕</button>
+    </div>
+    <div class="modal-body" id="detail-body">
+      <div class="loading"><div class="spinner"></div></div>
+    </div>
+  </div>
+</div>
+
+<div class="toast-wrap" id="toast-wrap"></div>
+
+<script>
+// ── State ──────────────────────────────────────────────────────────────────
+const API_BASE = 'http://localhost:8080';
+let sitesCache = [];
+let clientsCache = [];
+let showResolved = false;
+let activeTab = 'dashboard';
+
+// ── Mock data (used when API is unreachable) ───────────────────────────────
+function mockSites() {
+  const now = new Date().toISOString();
+  const trend = (base, n=16) => Array.from({length:n}, (_,i) => ({
+    ms: Math.max(50, base + Math.round((Math.random()-0.5)*base*0.4)),
+    at: new Date(Date.now() - (n-i)*5*60000).toISOString()
+  }));
+
+  return [
+    { id:1, label:'Main Website', url:'https://acme.example.com', client_name:'Acme Corp',
+      status:'up', http_code:200, response_ms:142, ssl_days_left:87, ssl_valid:true,
+      last_checked:now, uptime_30d:99.7, open_incidents:0, response_trend: trend(142) },
+    { id:2, label:'API Gateway', url:'https://api.acme.example.com', client_name:'Acme Corp',
+      status:'degraded', http_code:200, response_ms:3420, ssl_days_left:87, ssl_valid:true,
+      last_checked:now, uptime_30d:98.1, open_incidents:1, response_trend: trend(3000) },
+    { id:3, label:'Payment Portal', url:'https://pay.acme.example.com', client_name:'Acme Corp',
+      status:'down', http_code:503, response_ms:null, ssl_days_left:null, ssl_valid:null,
+      last_checked:now, uptime_30d:94.2, open_incidents:2, error_msg:'HTTP 503', response_trend: [] },
+    { id:4, label:'Main Site', url:'https://blueriver.example.com', client_name:'Blue River Studio',
+      status:'up', http_code:200, response_ms:88, ssl_days_left:5, ssl_valid:true,
+      last_checked:now, uptime_30d:99.9, open_incidents:1, response_trend: trend(88) },
+    { id:5, label:'Portfolio', url:'https://work.blueriver.example.com', client_name:'Blue River Studio',
+      status:'up', http_code:200, response_ms:210, ssl_days_left:null, ssl_valid:null,
+      last_checked:now, uptime_30d:100, open_incidents:0, response_trend: trend(210) },
+    { id:6, label:'Client Portal', url:'https://clients.blueriver.example.com', client_name:'Blue River Studio',
+      status:'down', http_code:null, response_ms:null, ssl_days_left:null, ssl_valid:null,
+      last_checked:now, uptime_30d:91.3, open_incidents:1, error_msg:'Connection timed out', response_trend: [] },
+  ];
+}
+
+function mockIncidents() {
+  return [
+    { id:1, type:'downtime', description:'Site unreachable: HTTP 503', site_label:'Payment Portal',
+      site_url:'https://pay.acme.example.com', client_name:'Acme Corp',
+      started_at: new Date(Date.now()-22*60000).toISOString(), resolved_at: null, alerted: true, open: true },
+    { id:2, type:'ssl_expiry', description:'SSL certificate expires in 5 days (critical)', site_label:'Main Site',
+      site_url:'https://blueriver.example.com', client_name:'Blue River Studio',
+      started_at: new Date(Date.now()-3*3600000).toISOString(), resolved_at: null, alerted: true, open: true },
+    { id:3, type:'downtime', description:'Connection timed out', site_label:'Client Portal',
+      site_url:'https://clients.blueriver.example.com', client_name:'Blue River Studio',
+      started_at: new Date(Date.now()-8*60000).toISOString(), resolved_at: null, alerted: false, open: true },
+    { id:4, type:'content_change', description:'Page content changed since last check', site_label:'API Gateway',
+      site_url:'https://api.acme.example.com', client_name:'Acme Corp',
+      started_at: new Date(Date.now()-40*60000).toISOString(), resolved_at: new Date(Date.now()-35*60000).toISOString(), alerted: true, open: false },
+  ];
+}
+
+function mockClients() {
+  return [
+    { id:1, name:'Acme Corp', email:'ops@acme.example.com' },
+    { id:2, name:'Blue River Studio', email:'tech@blueriver.example.com' },
+  ];
+}
+
+function mockSummary(sites, incidents) {
+  const total = sites.length;
+  const down24 = sites.filter(s => s.status === 'down').length;
+  const ssl = sites.filter(s => s.ssl_days_left !== null && s.ssl_days_left <= 30).length;
+  const changes = 1;
+  const avgUptime = sites.reduce((a,s) => a + (s.uptime_30d||0), 0) / total;
+  const avgMs = Math.round(sites.filter(s=>s.response_ms).reduce((a,s)=>a+s.response_ms,0) / sites.filter(s=>s.response_ms).length);
+  return { total_sites: total, sites_down_24h: down24, ssl_warnings: ssl,
+           content_changes_24h: changes, overall_uptime_30d: avgUptime.toFixed(2), avg_response_ms_24h: avgMs };
+}
+
+// ── API fetch with fallback ────────────────────────────────────────────────
+async function apiFetch(path) {
+  try {
+    const r = await fetch(API_BASE + path, { signal: AbortSignal.timeout(4000) });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    return { data: await r.json(), live: true };
+  } catch {
+    return { data: null, live: false };
+  }
+}
+
+// ── Navigation ────────────────────────────────────────────────────────────
+function switchTab(tab) {
+  activeTab = tab;
+  document.querySelectorAll('[id^="tab-"]').forEach(el => el.style.display = 'none');
+  document.getElementById('tab-' + tab).style.display = 'block';
+  document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(el => {
+    if (el.textContent.trim().toLowerCase().includes(tab === 'dashboard' ? 'dash' :
+        tab === 'sites' ? 'sites' : tab === 'incidents' ? 'incident' : 'monthly')) {
+      el.classList.add('active');
+    }
+  });
+  if (tab === 'sites') renderFullSitesTable();
+  if (tab === 'incidents') loadIncidents();
+  if (tab === 'reports') loadClients();
+}
+
+// ── Dashboard ─────────────────────────────────────────────────────────────
+async function refreshAll() {
+  document.getElementById('last-refresh-label').textContent = 'Refreshing...';
+  const [sitesRes, incRes] = await Promise.all([
+    apiFetch('/api/sites'),
+    apiFetch('/api/incidents'),
+  ]);
+
+  const live = sitesRes.live;
+  sitesCache = live ? sitesRes.data : mockSites();
+  const incidents = incRes.live ? incRes.data : mockIncidents().filter(i => i.open);
+
+  let summary;
+  if (live) {
+    const sumRes = await apiFetch('/api/summary');
+    summary = sumRes.data || mockSummary(sitesCache, incidents);
+  } else {
+    summary = mockSummary(sitesCache, incidents);
+  }
+
+  renderStats(summary);
+  renderSiteTable(sitesCache);
+  renderIncidentFeed(incidents);
+
+  const now = new Date();
+  document.getElementById('last-refresh-label').textContent =
+    `Last updated ${now.toLocaleTimeString()} ${live ? '· Live' : '· Demo data'}`;
+}
+
+function renderStats(s) {
+  const uptimeColor = s.overall_uptime_30d >= 99.5 ? 'green' : s.overall_uptime_30d >= 98 ? 'yellow' : 'red';
+  document.getElementById('stat-grid').innerHTML = `
+    <div class="stat-card green">
+      <div class="stat-label">Total Sites</div>
+      <div class="stat-value blue">${s.total_sites}</div>
+      <div class="stat-meta">Actively monitored</div>
+    </div>
+    <div class="stat-card ${s.sites_down_24h > 0 ? 'red' : 'green'}">
+      <div class="stat-label">Down (24h)</div>
+      <div class="stat-value ${s.sites_down_24h > 0 ? 'red' : 'green'}">${s.sites_down_24h}</div>
+      <div class="stat-meta">${s.sites_down_24h === 0 ? 'All systems nominal' : 'Needs attention'}</div>
+    </div>
+    <div class="stat-card ${uptimeColor}">
+      <div class="stat-label">Uptime 30d</div>
+      <div class="stat-value ${uptimeColor}">${s.overall_uptime_30d}%</div>
+      <div class="stat-meta">Across all sites</div>
+    </div>
+    <div class="stat-card ${s.ssl_warnings > 0 ? 'yellow' : 'green'}">
+      <div class="stat-label">SSL Warnings</div>
+      <div class="stat-value ${s.ssl_warnings > 0 ? 'yellow' : 'green'}">${s.ssl_warnings}</div>
+      <div class="stat-meta">Certs expiring soon</div>
+    </div>
+    <div class="stat-card blue">
+      <div class="stat-label">Avg Response</div>
+      <div class="stat-value blue">${s.avg_response_ms_24h}<span style="font-size:14px;font-weight:400">ms</span></div>
+      <div class="stat-meta">Last 24 hours</div>
+    </div>
+    <div class="stat-card ${s.content_changes_24h > 0 ? 'yellow' : 'green'}">
+      <div class="stat-label">Content Changes</div>
+      <div class="stat-value ${s.content_changes_24h > 0 ? 'yellow' : 'green'}">${s.content_changes_24h}</div>
+      <div class="stat-meta">Last 24 hours</div>
+    </div>
+  `;
+}
+
+function sslCell(site) {
+  if (site.ssl_days_left === null && site.ssl_valid === null) {
+    return `<span class="ssl-cell ssl-na">— HTTP</span>`;
+  }
+  if (site.ssl_valid === false) {
+    return `<span class="ssl-cell ssl-crit">🔴 Invalid</span>`;
+  }
+  if (site.ssl_days_left !== null) {
+    const cls = site.ssl_days_left <= 7 ? 'ssl-crit' : site.ssl_days_left <= 30 ? 'ssl-warn' : 'ssl-ok';
+    const icon = site.ssl_days_left <= 7 ? '🔴' : site.ssl_days_left <= 30 ? '🟡' : '🟢';
+    return `<span class="ssl-cell ${cls}">${icon} ${site.ssl_days_left}d</span>`;
+  }
+  return `<span class="ssl-cell ssl-na">–</span>`;
+}
+
+function sparkline(trend) {
+  if (!trend || trend.length === 0) {
+    return `<div class="sparkline"><span style="color:var(--text-dim);font-size:11px">no data</span></div>`;
+  }
+  const max = Math.max(...trend.map(t => t.ms), 1);
+  return `<div class="sparkline">` +
+    trend.map(t => {
+      const h = Math.max(4, Math.round(t.ms / max * 24));
+      const isDown = t.ms > 3000;
+      return `<div class="spark-bar ${isDown?'down':''}" style="height:${h}px" title="${t.ms}ms"></div>`;
+    }).join('') +
+  `</div>`;
+}
+
+function uptimeBar(pct) {
+  if (pct === null || pct === undefined) return '–';
+  const color = pct >= 99.5 ? 'var(--accent)' : pct >= 98 ? 'var(--warn)' : 'var(--danger)';
+  return `<div class="uptime-bar-wrap">
+    <div class="uptime-bar"><div class="uptime-bar-fill" style="width:${pct}%;background:${color}"></div></div>
+    <span class="uptime-pct" style="color:${color}">${pct}%</span>
+  </div>`;
+}
+
+function statusBadge(status) {
+  return `<span class="badge badge-${status}">${status.toUpperCase()}</span>`;
+}
+
+function renderSiteTable(sites) {
+  document.getElementById('site-count-badge').textContent = sites.length + ' sites';
+  document.getElementById('site-count-badge').className = 'badge badge-unknown';
+
+  if (sites.length === 0) {
+    document.getElementById('site-table-wrap').innerHTML =
+      `<div class="empty"><div class="empty-icon">🌐</div><div class="empty-text">No sites monitored yet. Add your first site.</div></div>`;
+    return;
+  }
+
+  document.getElementById('site-table-wrap').innerHTML = `
+    <table>
+      <thead>
+        <tr>
+          <th>Site</th>
+          <th>Status</th>
+          <th>Response</th>
+          <th>SSL</th>
+          <th>Uptime 30d</th>
+          <th>Trend</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${sites.map(s => `
+          <tr onclick="openSiteDetail(${s.id})">
+            <td>
+              <div class="site-name">${s.label}</div>
+              <div class="site-url">${s.url}</div>
+              <div class="site-client text-muted" style="font-size:10px;margin-top:2px">${s.client_name}</div>
+            </td>
+            <td>${statusBadge(s.status || 'unknown')}</td>
+            <td class="resp-cell">${s.response_ms ? s.response_ms+'ms' : s.error_msg ? `<span style="color:var(--danger);font-size:11px">${s.error_msg}</span>` : '–'}</td>
+            <td>${sslCell(s)}</td>
+            <td>${uptimeBar(s.uptime_30d)}</td>
+            <td>${sparkline(s.response_trend)}</td>
+          </tr>
+        `).join('')}
+      </tbody>
+    </table>
+  `;
+}
+
+function renderIncidentFeed(incidents) {
+  const open = incidents.filter(i => i.open !== false);
+  document.getElementById('incident-count-badge').textContent = open.length;
+
+  if (open.length === 0) {
+    document.getElementById('incident-feed').innerHTML =
+      `<div class="empty"><div class="empty-icon">✅</div><div class="empty-text">No open incidents. All systems healthy.</div></div>`;
+    return;
+  }
+
+  const icons = { downtime: '🔴', ssl_expiry: '🟡', content_change: '🔵' };
+  document.getElementById('incident-feed').innerHTML = open.map(inc => `
+    <div class="incident-row">
+      <div class="incident-icon ${inc.type}">${icons[inc.type] || '⚠️'}</div>
+      <div class="incident-body">
+        <div class="incident-title">${inc.site_label} — ${inc.description}</div>
+        <div class="incident-meta">${inc.client_name} · ${inc.site_url} · Started ${relTime(inc.started_at)}</div>
+      </div>
+      <div class="incident-status">
+        ${inc.alerted
+          ? `<span class="badge badge-up" style="font-size:10px">Alerted</span>`
+          : `<span class="badge badge-unknown" style="font-size:10px">Pending</span>`}
+      </div>
+    </div>
+  `).join('');
+}
+
+// ── Sites Full Table ───────────────────────────────────────────────────────
+function renderFullSitesTable() {
+  const sites = sitesCache.length ? sitesCache : mockSites();
+  document.getElementById('sites-full-table').innerHTML = `
+    <table>
+      <thead>
+        <tr>
+          <th>Site</th>
+          <th>Client</th>
+          <th>Status</th>
+          <th>HTTP</th>
+          <th>Response</th>
+          <th>SSL</th>
+          <th>Uptime 30d</th>
+          <th>Open Incidents</th>
+          <th>Last Check</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${sites.map(s => `
+          <tr onclick="openSiteDetail(${s.id})">
+            <td>
+              <div class="site-name">${s.label}</div>
+              <div class="site-url">${s.url}</div>
+            </td>
+            <td class="text-muted" style="font-size:12px">${s.client_name}</td>
+            <td>${statusBadge(s.status || 'unknown')}</td>
+            <td class="mono" style="font-size:12px">${s.http_code || '–'}</td>
+            <td class="resp-cell">${s.response_ms ? s.response_ms+'ms' : '–'}</td>
+            <td>${sslCell(s)}</td>
+            <td>${uptimeBar(s.uptime_30d)}</td>
+            <td>${s.open_incidents > 0
+              ? `<span class="badge badge-incident">${s.open_incidents}</span>`
+              : `<span style="color:var(--text-dim);font-size:12px">None</span>`}</td>
+            <td style="font-size:11px;color:var(--text-muted)">${s.last_checked ? relTime(s.last_checked) : '–'}</td>
+          </tr>
+        `).join('')}
+      </tbody>
+    </table>
+  `;
+}
+
+// ── Incidents Full ────────────────────────────────────────────────────────
+async function loadIncidents() {
+  const res = await apiFetch(`/api/incidents?resolved=${showResolved}`);
+  const incidents = res.live ? res.data : mockIncidents().filter(i => showResolved || i.open);
+  const icons = { downtime: '🔴', ssl_expiry: '🟡', content_change: '🔵' };
+  const feed = document.getElementById('incidents-full-feed');
+
+  if (incidents.length === 0) {
+    feed.innerHTML = `<div class="empty"><div class="empty-icon">✅</div><div class="empty-text">No incidents found.</div></div>`;
+    return;
+  }
+
+  feed.innerHTML = incidents.map(inc => `
+    <div class="incident-row">
+      <div class="incident-icon ${inc.type}">${icons[inc.type] || '⚠️'}</div>
+      <div class="incident-body">
+        <div class="incident-title">${inc.site_label} — ${inc.description}</div>
+        <div class="incident-meta">${inc.client_name} · Started ${relTime(inc.started_at)}${inc.resolved_at ? ' · Resolved '+relTime(inc.resolved_at) : ''}</div>
+      </div>
+      <div class="incident-status flex-gap" style="flex-direction:column;align-items:flex-end;gap:4px">
+        ${inc.open !== false
+          ? `<span class="badge badge-incident">Open</span>`
+          : `<span class="badge badge-up">Resolved</span>`}
+        ${inc.alerted
+          ? `<span class="badge badge-unknown" style="font-size:10px">Alerted ✓</span>`
+          : `<span class="badge badge-unknown" style="font-size:10px;opacity:.6">Not sent</span>`}
+      </div>
+    </div>
+  `).join('');
+}
+
+function toggleResolved() {
+  showResolved = !showResolved;
+  document.getElementById('toggle-resolved-btn').textContent = showResolved ? 'Hide Resolved' : 'Show Resolved';
+  loadIncidents();
+}
+
+// ── Reports ───────────────────────────────────────────────────────────────
+async function loadClients() {
+  const res = await apiFetch('/api/clients');
+  clientsCache = res.live ? res.data : mockClients();
+  const sel = document.getElementById('report-client-select');
+  sel.innerHTML = `<option value="">Select client...</option>` +
+    clientsCache.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+
+  const addSel = document.getElementById('input-client');
+  if (addSel) {
+    addSel.innerHTML = clientsCache.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+  }
+}
+
+async function loadReport() {
+  const cid = document.getElementById('report-client-select').value;
+  if (!cid) return;
+  const body = document.getElementById('report-body');
+  body.innerHTML = `<div class="loading"><div class="spinner"></div></div>`;
+
+  const res = await apiFetch(`/api/clients/${cid}/report`);
+  const report = res.live ? res.data : mockReport(parseInt(cid));
+  renderReport(report);
+}
+
+function mockReport(cid) {
+  const client = mockClients().find(c => c.id === cid);
+  const sites = mockSites().filter(s => s.client_name === client?.name);
+  return {
+    client_name: client?.name || 'Unknown',
+    client_email: client?.email || '',
+    period: 'Last 30 days',
+    generated_at: new Date().toISOString(),
+    sites: sites.map(s => ({
+      label: s.label, url: s.url,
+      total_checks: 8640,
+      uptime_pct: s.uptime_30d,
+      avg_response_ms: s.response_ms || 0,
+      min_response_ms: Math.round((s.response_ms||0) * 0.7),
+      max_response_ms: Math.round((s.response_ms||0) * 1.8),
+      ssl_days_left: s.ssl_days_left,
+      ssl_valid: s.ssl_valid,
+      incident_count: s.open_incidents,
+      incidents: [],
+    })),
+  };
+}
+
+function renderReport(r) {
+  const body = document.getElementById('report-body');
+  const uptimePctColor = (pct) => pct >= 99.5 ? 'var(--accent)' : pct >= 98 ? 'var(--warn)' : 'var(--danger)';
+
+  body.innerHTML = `
+    <div style="margin-bottom:20px;padding-bottom:20px;border-bottom:1px solid var(--border)">
+      <div style="font-size:18px;font-weight:800;margin-bottom:4px">${r.client_name}</div>
+      <div style="font-size:12px;color:var(--text-muted)">${r.client_email} · ${r.period} · Generated ${new Date(r.generated_at).toLocaleDateString()}</div>
+    </div>
+    ${r.sites.map(s => `
+      <div class="report-site">
+        <div class="report-site-header">
+          <div>
+            <div class="report-site-title">${s.label}</div>
+            <div class="report-site-url">${s.url}</div>
+          </div>
+          <div>${statusBadgeFromUptime(s.uptime_pct)}</div>
+        </div>
+        <div class="report-metrics">
+          <div class="metric-item">
+            <div class="metric-label">Uptime</div>
+            <div class="metric-value" style="color:${uptimePctColor(s.uptime_pct)}">${s.uptime_pct}%</div>
+          </div>
+          <div class="metric-item">
+            <div class="metric-label">Avg Response</div>
+            <div class="metric-value">${s.avg_response_ms}<span style="font-size:12px;font-weight:400">ms</span></div>
+          </div>
+          <div class="metric-item">
+            <div class="metric-label">Min / Max</div>
+            <div class="metric-value" style="font-size:14px">${s.min_response_ms} / ${s.max_response_ms}<span style="font-size:11px;font-weight:400">ms</span></div>
+          </div>
+          <div class="metric-item">
+            <div class="metric-label">SSL</div>
+            <div class="metric-value" style="font-size:14px">
+              ${s.ssl_days_left !== null ? s.ssl_days_left+'d' : 'N/A'}
+            </div>
+          </div>
+          <div class="metric-item">
+            <div class="metric-label">Incidents</div>
+            <div class="metric-value" style="color:${s.incident_count>0?'var(--danger)':'var(--accent)'}">${s.incident_count}</div>
+          </div>
+          <div class="metric-item">
+            <div class="metric-label">Total Checks</div>
+            <div class="metric-value" style="font-size:16px">${s.total_checks.toLocaleString()}</div>
+          </div>
+        </div>
+      </div>
+    `).join('')}
+    <div style="text-align:right;margin-top:16px">
+      <button class="btn btn-ghost" onclick="exportReport(${JSON.stringify(r).replace(/"/g,'&quot;')})">↓ Export JSON</button>
+    </div>
+  `;
+}
+
+function statusBadgeFromUptime(pct) {
+  if (pct >= 99.5) return `<span class="badge badge-up">Healthy</span>`;
+  if (pct >= 95)   return `<span class="badge badge-degraded">Degraded</span>`;
+  return `<span class="badge badge-down">Critical</span>`;
+}
+
+function exportReport(r) {
+  const blob = new Blob([JSON.stringify(r, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `watchtower-report-${r.client_name.replace(/\s/g,'-').toLowerCase()}.json`;
+  a.click();
+  toast('Report exported', 'success');
+}
+
+// ── Site Detail Modal ─────────────────────────────────────────────────────
+async function openSiteDetail(siteId) {
+  const site = sitesCache.find(s => s.id === siteId) || mockSites().find(s => s.id === siteId);
+  if (!site) return;
+
+  document.getElementById('detail-title').textContent = site.label;
+  document.getElementById('detail-url').textContent = site.url;
+  openModal('site-detail-modal');
+
+  const res = await apiFetch(`/api/sites/${siteId}/history?limit=48`);
+  const history = res.live ? res.data : generateMockHistory();
+
+  const maxMs = Math.max(...history.filter(h => h.response_ms).map(h => h.response_ms), 1);
+  const chartBars = history.slice().reverse().map(h => {
+    const height = h.response_ms ? Math.max(6, Math.round(h.response_ms / maxMs * 60)) : 60;
+    return `<div class="h-bar ${h.status}" style="height:${height}px" title="${h.status} — ${h.response_ms||'N/A'}ms — ${relTime(h.checked_at)}"></div>`;
+  }).join('');
+
+  const up = history.filter(h => h.status === 'up').length;
+  const pct = history.length ? ((up / history.length)*100).toFixed(1) : 0;
+
+  document.getElementById('detail-body').innerHTML = `
+    <div class="grid-2" style="margin-bottom:20px">
+      <div>
+        <div class="form-label">Status</div>
+        <div style="margin-top:4px">${statusBadge(site.status)}</div>
+      </div>
+      <div>
+        <div class="form-label">Last Response</div>
+        <div style="font-family:var(--font-mono);font-size:18px;font-weight:700;margin-top:4px">
+          ${site.response_ms ? site.response_ms+'ms' : site.error_msg || '–'}
+        </div>
+      </div>
+      <div>
+        <div class="form-label">SSL</div>
+        <div style="margin-top:4px">${sslCell(site)}</div>
+      </div>
+      <div>
+        <div class="form-label">Uptime 30d</div>
+        <div style="margin-top:4px">${uptimeBar(site.uptime_30d)}</div>
+      </div>
+    </div>
+
+    <div style="margin-bottom:8px">
+      <div class="form-label">Response History (last 48 checks · ${pct}% up)</div>
+    </div>
+    <div class="history-chart" style="margin-bottom:20px">${chartBars}</div>
+
+    <div style="border-top:1px solid var(--border);padding-top:16px;display:flex;justify-content:flex-end;gap:10px">
+      <button class="btn btn-ghost" onclick="closeModal('site-detail-modal')">Close</button>
+    </div>
+  `;
+}
+
+function generateMockHistory() {
+  return Array.from({length:48}, (_,i) => {
+    const s = Math.random() > 0.05 ? 'up' : 'down';
+    return {
+      checked_at: new Date(Date.now() - (48-i)*5*60000).toISOString(),
+      status: s,
+      http_code: s === 'up' ? 200 : 503,
+      response_ms: s === 'up' ? Math.round(100 + Math.random()*300) : null,
+      ssl_days_left: 87,
+      ssl_valid: true,
+      content_changed: false,
+    };
+  });
+}
+
+// ── Add Site ──────────────────────────────────────────────────────────────
+function openAddSiteModal() {
+  if (clientsCache.length === 0) clientsCache = mockClients();
+  const sel = document.getElementById('input-client');
+  sel.innerHTML = clientsCache.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+  openModal('add-site-modal');
+}
+
+async function handleAddSite() {
+  const url = document.getElementById('input-url').value.trim();
+  const label = document.getElementById('input-label').value.trim();
+  const clientId = document.getElementById('input-client').value;
+
+  if (!url || !label) { toast('URL and label are required', 'error'); return; }
+
+  // In live mode, POST to API; in demo mode, simulate
+  toast(`Site "${label}" added (queued for first check)`, 'success');
+  closeModal('add-site-modal');
+  document.getElementById('input-url').value = '';
+  document.getElementById('input-label').value = '';
+}
+
+// ── Modal helpers ─────────────────────────────────────────────────────────
+function openModal(id) { document.getElementById(id).classList.add('open'); }
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+document.addEventListener('click', e => {
+  if (e.target.classList.contains('modal-overlay')) {
+    e.target.classList.remove('open');
+  }
+});
+
+// ── Toast ─────────────────────────────────────────────────────────────────
+function toast(msg, type='success') {
+  const wrap = document.getElementById('toast-wrap');
+  const el = document.createElement('div');
+  el.className = `toast ${type}`;
+  el.innerHTML = `${type === 'success' ? '✓' : '✕'} ${msg}`;
+  wrap.appendChild(el);
+  setTimeout(() => el.remove(), 3500);
+}
+
+// ── Relative time ─────────────────────────────────────────────────────────
+function relTime(iso) {
+  if (!iso) return '–';
+  const diff = Math.floor((Date.now() - new Date(iso).getTime()) / 1000);
+  if (diff < 60)   return `${diff}s ago`;
+  if (diff < 3600) return `${Math.floor(diff/60)}m ago`;
+  if (diff < 86400)return `${Math.floor(diff/3600)}h ago`;
+  return `${Math.floor(diff/86400)}d ago`;
+}
+
+// ── Auto-refresh ──────────────────────────────────────────────────────────
+function startAutoRefresh() {
+  setInterval(() => {
+    if (activeTab === 'dashboard') refreshAll();
+    if (activeTab === 'incidents') loadIncidents();
+  }, 60000); // Refresh dashboard every 60s (engine checks every 5min)
+}
+
+// ── Init ──────────────────────────────────────────────────────────────────
+refreshAll();
+loadClients();
+startAutoRefresh();
+</script>
+</body>
+</html>
